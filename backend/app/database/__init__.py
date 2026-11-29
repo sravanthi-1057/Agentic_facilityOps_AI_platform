@@ -10,7 +10,13 @@ from app.database.models import (
     AssetHealthHistory,
     MaintenanceAlert,
     MaintenanceSchedule,
-    MaintenancePrediction
+    MaintenancePrediction,
+    Room,
+    OccupancyRecord,
+    OccupancyAlert,
+    AuthorizedUser,
+    AccessLog,
+    SecurityEvent
 )
 from app.database.mysql import init_sql_database, get_db, get_db_status, SessionLocal, get_db_session
 from app.database.mongodb import init_mongo_database, get_mongo_db, get_mongo_status
@@ -28,6 +34,12 @@ __all__ = [
     "MaintenanceAlert",
     "MaintenanceSchedule",
     "MaintenancePrediction",
+    "Room",
+    "OccupancyRecord",
+    "OccupancyAlert",
+    "AuthorizedUser",
+    "AccessLog",
+    "SecurityEvent",
     "init_sql_database",
     "SessionLocal",
     "get_db_session",

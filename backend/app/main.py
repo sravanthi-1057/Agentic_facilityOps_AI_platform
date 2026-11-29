@@ -6,13 +6,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database.mysql import init_sql_database, SessionLocal
 from app.database.mongodb import init_mongo_database
-from app.database.models import EnergyUsage, Asset
+from app.database.models import EnergyUsage, Asset, Room
 from app.routes.health import router as health_router
 from app.routes.facilities import router as facilities_router
 from app.routes.energy import router as energy_router, seed_simulated_data
 from app.routes.agent import router as agent_router
 from app.routes.maintenance import router as maintenance_router
+from app.routes.occupancy import router as occupancy_router
+from app.routes.security import router as security_router
 from app.services.asset_simulator import asset_simulator
+from app.services.occupancy_security_simulator import occupancy_security_simulator
 
 logging.basicConfig(
     level=logging.INFO,
@@ -47,6 +50,15 @@ async def lifespan(app: FastAPI):
                 logger.info("Asset seeding completed.")
             else:
                 logger.info(f"Database contains {asset_count} facility equipment assets.")
+
+            # Check if rooms / occupancy & security need initial seeding (Milestone 3)
+            room_count = db.query(Room).count()
+            if room_count == 0:
+                logger.info("Rooms table empty. Seeding Milestone 3 Occupancy & Security simulation data...")
+                m3_res = occupancy_security_simulator.seed_initial_data(db)
+                logger.info(f"Milestone 3 seeding completed: {m3_res}")
+            else:
+                logger.info(f"Database contains {room_count} monitored facility rooms.")
         except Exception as e:
             logger.error(f"Error during startup check: {e}")
         finally:
@@ -77,6 +89,8 @@ app.include_router(facilities_router, prefix=settings.API_PREFIX)
 app.include_router(energy_router, prefix=settings.API_PREFIX)
 app.include_router(agent_router, prefix=settings.API_PREFIX)
 app.include_router(maintenance_router, prefix=settings.API_PREFIX)
+app.include_router(occupancy_router, prefix=settings.API_PREFIX)
+app.include_router(security_router, prefix=settings.API_PREFIX)
 
 @app.get("/")
 def root():

@@ -14,7 +14,11 @@ import {
   CalendarClock,
   AlertOctagon,
   ClipboardList,
-  Layers
+  Layers,
+  Users,
+  LayoutGrid,
+  ShieldCheck,
+  ShieldAlert
 } from 'lucide-react';
 
 const ENERGY_NAV = [
@@ -32,6 +36,13 @@ const MAINTENANCE_NAV = [
   { id: 'maintenance-schedule', label: 'Work Orders & Schedule', icon: CalendarClock },
 ];
 
+const OCCUPANCY_SECURITY_NAV = [
+  { id: 'occupancy', label: 'Occupancy Analytics', icon: Users },
+  { id: 'heatmap', label: 'Occupancy Heatmap', icon: LayoutGrid },
+  { id: 'security', label: 'Security & Access', icon: ShieldCheck },
+  { id: 'm3-alerts', label: 'Occ & Security Alerts', icon: ShieldAlert, badgeKey: 'm3Alerts' },
+];
+
 const SYSTEM_NAV = [
   { id: 'data', label: 'Data Management', icon: Database },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -42,7 +53,8 @@ export default function Sidebar({
   setActiveTab,
   anomalyCount,
   recCount,
-  maintAlertCount = 0
+  maintAlertCount = 0,
+  m3AlertCount = 0
 }) {
   const renderNavGroup = (title, items) => (
     <div className="mb-4">
@@ -57,6 +69,7 @@ export default function Sidebar({
           if (item.badgeKey === 'anomalies') badgeValue = anomalyCount;
           else if (item.badgeKey === 'recommendations') badgeValue = recCount;
           else if (item.badgeKey === 'maintAlerts') badgeValue = maintAlertCount;
+          else if (item.badgeKey === 'm3Alerts') badgeValue = m3AlertCount;
 
           return (
             <button
@@ -103,7 +116,7 @@ export default function Sidebar({
         </div>
         <div className="min-w-0">
           <h1 className="text-sm font-bold text-white tracking-tight leading-tight truncate">FacilityOps AI</h1>
-          <p className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">Milestone 1 & 2</p>
+          <p className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">Milestones 1–3</p>
         </div>
       </div>
 
@@ -111,6 +124,7 @@ export default function Sidebar({
       <div className="flex-1 py-4 px-3 overflow-y-auto">
         {renderNavGroup("Energy Intelligence (M1)", ENERGY_NAV)}
         {renderNavGroup("Predictive Maintenance (M2)", MAINTENANCE_NAV)}
+        {renderNavGroup("Occupancy & Security (M3)", OCCUPANCY_SECURITY_NAV)}
         {renderNavGroup("System & Platform", SYSTEM_NAV)}
       </div>
 

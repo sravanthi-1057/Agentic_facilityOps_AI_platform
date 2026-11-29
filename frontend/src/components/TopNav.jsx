@@ -9,7 +9,9 @@ import {
   Wrench,
   Activity,
   ChevronDown,
-  Cpu
+  Cpu,
+  Users,
+  ShieldCheck
 } from 'lucide-react';
 
 export default function TopNav({
@@ -21,17 +23,20 @@ export default function TopNav({
   onRefresh,
   onRunAgent,
   onRunMaintenanceAgent,
+  onRunOccupancyAgent,
+  onRunSecurityAgent,
   onRefreshTelemetry,
   isRefreshing = false,
   isRefreshingTelemetry = false,
   healthData,
   anomalyCount = 0,
   maintAlertCount = 0,
+  m3AlertCount = 0,
   activeTab = 'overview'
 }) {
   const [isAgentMenuOpen, setIsAgentMenuOpen] = useState(false);
 
-  const totalAlerts = (anomalyCount || 0) + (maintAlertCount || 0);
+  const totalAlerts = (anomalyCount || 0) + (maintAlertCount || 0) + (m3AlertCount || 0);
 
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between z-10">
@@ -105,9 +110,12 @@ export default function TopNav({
           <div className="inline-flex rounded-lg shadow-xs shadow-emerald-600/10">
             <button
               onClick={() => {
-                // If on maintenance tabs, run maintenance agent by default; else energy agent
                 if (['assets', 'predictions', 'maintenance-alerts', 'maintenance-schedule'].includes(activeTab)) {
                   onRunMaintenanceAgent();
+                } else if (['occupancy', 'heatmap'].includes(activeTab) && onRunOccupancyAgent) {
+                  onRunOccupancyAgent();
+                } else if (['security', 'm3-alerts'].includes(activeTab) && onRunSecurityAgent) {
+                  onRunSecurityAgent();
                 } else {
                   onRunAgent();
                 }
@@ -118,6 +126,10 @@ export default function TopNav({
               <span>
                 {['assets', 'predictions', 'maintenance-alerts', 'maintenance-schedule'].includes(activeTab)
                   ? 'Run Maintenance Agent'
+                  : ['occupancy', 'heatmap'].includes(activeTab)
+                  ? 'Run Occupancy Agent'
+                  : ['security', 'm3-alerts'].includes(activeTab)
+                  ? 'Run Security Agent'
                   : 'Execute Energy Agent'}
               </span>
             </button>
@@ -164,6 +176,42 @@ export default function TopNav({
                   <div className="text-[11px] text-slate-500">M2: Asset health scoring & failure risk</div>
                 </div>
               </button>
+
+              {onRunOccupancyAgent && (
+                <button
+                  onClick={() => {
+                    setIsAgentMenuOpen(false);
+                    onRunOccupancyAgent();
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-start gap-2.5 border-t border-slate-100"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-slate-800">Occupancy Analytics Agent</div>
+                    <div className="text-[11px] text-slate-500">M3: Space utilization & ML forecasting</div>
+                  </div>
+                </button>
+              )}
+
+              {onRunSecurityAgent && (
+                <button
+                  onClick={() => {
+                    setIsAgentMenuOpen(false);
+                    onRunSecurityAgent();
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-start gap-2.5 border-t border-slate-100"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-slate-800">Security Monitoring Agent</div>
+                    <div className="text-[11px] text-slate-500">M3: Access auditing & threat detection</div>
+                  </div>
+                </button>
+              )}
             </div>
           )}
         </div>

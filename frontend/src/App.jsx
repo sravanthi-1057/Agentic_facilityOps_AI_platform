@@ -21,6 +21,13 @@ import PredictiveMaintenancePage from './pages/PredictiveMaintenancePage';
 import MaintenanceAlertsPage from './pages/MaintenanceAlertsPage';
 import MaintenanceSchedulePage from './pages/MaintenanceSchedulePage';
 
+// Milestone 3 Pages & Modal
+import OccupancyPage from './pages/OccupancyPage';
+import OccupancyHeatmapPage from './pages/OccupancyHeatmapPage';
+import SecurityPage from './pages/SecurityPage';
+import OccupancySecurityAlertsPage from './pages/OccupancySecurityAlertsPage';
+import M3AgentModal from './components/M3AgentModal';
+
 import { api } from './services/api';
 import { AlertCircle } from 'lucide-react';
 
@@ -46,6 +53,25 @@ export default function App() {
   const [maintenanceAssets, setMaintenanceAssets] = useState([]);
   const [maintenanceAlerts, setMaintenanceAlerts] = useState([]);
   const [maintenancePredictions, setMaintenancePredictions] = useState([]);
+
+  // Milestone 3 Occupancy & Security Data State
+  const [occupancyStats, setOccupancyStats] = useState(null);
+  const [spaceUtilization, setSpaceUtilization] = useState(null);
+  const [occupancyTrends, setOccupancyTrends] = useState([]);
+  const [occupancyHeatmap, setOccupancyHeatmap] = useState(null);
+  const [occupancyForecasts, setOccupancyForecasts] = useState(null);
+  const [occupancyAlerts, setOccupancyAlerts] = useState([]);
+  const [securitySummary, setSecuritySummary] = useState(null);
+  const [securityEvents, setSecurityEvents] = useState([]);
+  const [accessLogs, setAccessLogs] = useState([]);
+  const [authorizedUsers, setAuthorizedUsers] = useState([]);
+  const [isSimulatingOcc, setIsSimulatingOcc] = useState(false);
+
+  // M3 Agent Modal State
+  const [isM3AgentModalOpen, setIsM3AgentModalOpen] = useState(false);
+  const [m3AgentType, setM3AgentType] = useState('occupancy');
+  const [isM3AgentRunning, setIsM3AgentRunning] = useState(false);
+  const [m3AgentResult, setM3AgentResult] = useState(null);
 
   // UI state
   const [isLoading, setIsLoading] = useState(true);
@@ -94,6 +120,47 @@ export default function App() {
     }
   }, [selectedFacility]);
 
+  // Load Occupancy & Security Data (M3)
+  const loadM3Data = useCallback(async () => {
+    try {
+      const [
+        occStats,
+        occUtil,
+        occTrends,
+        occHeat,
+        occFc,
+        occAlerts,
+        secSum,
+        secEvents,
+        secLogs,
+        secUsers
+      ] = await Promise.all([
+        api.getOccupancyStats(selectedFacility),
+        api.getSpaceUtilization(selectedFacility),
+        api.getOccupancyTrends(selectedFacility, 72),
+        api.getOccupancyHeatmap(selectedFacility),
+        api.getOccupancyForecasts(selectedFacility, 24),
+        api.getOccupancyAlerts(selectedFacility),
+        api.getSecuritySummary(selectedFacility),
+        api.getSecurityEvents(selectedFacility),
+        api.getAccessLogs(selectedFacility),
+        api.getAuthorizedUsers()
+      ]);
+      setOccupancyStats(occStats);
+      setSpaceUtilization(occUtil);
+      setOccupancyTrends(occTrends || []);
+      setOccupancyHeatmap(occHeat);
+      setOccupancyForecasts(occFc);
+      setOccupancyAlerts(occAlerts || []);
+      setSecuritySummary(secSum);
+      setSecurityEvents(secEvents || []);
+      setAccessLogs(secLogs || []);
+      setAuthorizedUsers(secUsers || []);
+    } catch (err) {
+      console.warn('Could not load Milestone 3 occupancy/security data:', err);
+    }
+  }, [selectedFacility]);
+
   // Load all dashboard telemetry (M1 + M2)
   const loadDashboardData = useCallback(async (showRefreshing = false) => {
     if (showRefreshing) setIsRefreshing(true);
@@ -132,8 +199,8 @@ export default function App() {
       setAnomalies(anomRes || []);
       setRecommendations(recRes || []);
 
-      // Concurrently load M2 data
-      await loadMaintenanceData();
+      // Concurrently load M2 & M3 data
+      await Promise.all([loadMaintenanceData(), loadM3Data()]);
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
       setErrorMessage(
@@ -143,7 +210,7 @@ export default function App() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [selectedFacility, selectedRange, selectedFloor, loadMaintenanceData]);
+  }, [selectedFacility, selectedRange, selectedFloor, loadMaintenanceData, loadM3Data]);
 
   useEffect(() => {
     loadDashboardData();
@@ -204,17 +271,67 @@ export default function App() {
     }
   };
 
-  // Simulate Real-Time IoT Telemetry Stream (M2)
+  // Simulate Real-Time IoT Telemetry Stream (M2 + M3)
   const handleRefreshTelemetry = async () => {
     setIsRefreshingTelemetry(true);
     try {
-      await api.refreshAssetSensors(selectedFacility);
-      await loadMaintenanceData();
+      await Promise.all([
+        api.refreshAssetSensors(selectedFacility),
+        api.simulateOccupancyTick()
+      ]);
+      await Promise.all([loadMaintenanceData(), loadM3Data()]);
     } catch (err) {
       console.error('Failed to refresh asset telemetry:', err);
       alert('Failed to simulate sensor stream: ' + (err.response?.data?.detail || err.message));
     } finally {
       setIsRefreshingTelemetry(false);
+    }
+  };
+
+  // Execute LangGraph Occupancy Agent (M3)
+  const handleRunOccupancyAgent = async () => {
+    setM3AgentType('occupancy');
+    setIsM3AgentModalOpen(true);
+    setIsM3AgentRunning(true);
+    setM3AgentResult(null);
+    try {
+      const result = await api.triggerOccupancyAgent(selectedFacility, 24);
+      setM3AgentResult(result);
+      await loadM3Data();
+    } catch (err) {
+      console.error('Occupancy agent error:', err);
+    } finally {
+      setIsM3AgentRunning(false);
+    }
+  };
+
+  // Execute LangGraph Security Agent (M3)
+  const handleRunSecurityAgent = async () => {
+    setM3AgentType('security');
+    setIsM3AgentModalOpen(true);
+    setIsM3AgentRunning(true);
+    setM3AgentResult(null);
+    try {
+      const result = await api.triggerSecurityAgent(selectedFacility, 24);
+      setM3AgentResult(result);
+      await loadM3Data();
+    } catch (err) {
+      console.error('Security agent error:', err);
+    } finally {
+      setIsM3AgentRunning(false);
+    }
+  };
+
+  // Simulate Occupancy Tick (M3)
+  const handleSimulateOccupancyTick = async () => {
+    setIsSimulatingOcc(true);
+    try {
+      await api.simulateOccupancyTick();
+      await loadM3Data();
+    } catch (err) {
+      console.error('Occupancy simulation failed:', err);
+    } finally {
+      setIsSimulatingOcc(false);
     }
   };
 
@@ -265,7 +382,10 @@ export default function App() {
   };
 
   // Active maintenance alerts count
-  const activeMaintAlertCount = maintenanceAlerts.filter(a => a.status === 'New').length;
+  const activeMaintAlertCount = maintenanceAlerts.filter(a => a.status === 'New' || a.status === 'NEW').length;
+  const activeM3AlertCount =
+    occupancyAlerts.filter(a => (a.status || 'NEW').toUpperCase() !== 'RESOLVED').length +
+    securityEvents.filter(e => (e.status || 'NEW').toUpperCase() !== 'RESOLVED').length;
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden font-sans antialiased text-slate-800">
@@ -276,6 +396,7 @@ export default function App() {
         anomalyCount={anomalies.length}
         recCount={recommendations.length}
         maintAlertCount={activeMaintAlertCount}
+        m3AlertCount={activeM3AlertCount}
       />
 
       {/* Main Content Area */}
@@ -290,12 +411,15 @@ export default function App() {
           onRefresh={() => loadDashboardData(true)}
           onRunAgent={handleRunEnergyAgent}
           onRunMaintenanceAgent={handleRunMaintenanceAgent}
+          onRunOccupancyAgent={handleRunOccupancyAgent}
+          onRunSecurityAgent={handleRunSecurityAgent}
           onRefreshTelemetry={handleRefreshTelemetry}
           isRefreshing={isRefreshing}
           isRefreshingTelemetry={isRefreshingTelemetry}
           healthData={healthData}
           anomalyCount={anomalies.length}
           maintAlertCount={activeMaintAlertCount}
+          m3AlertCount={activeM3AlertCount}
           activeTab={activeTab}
         />
 
@@ -412,6 +536,46 @@ export default function App() {
                 />
               )}
 
+              {/* MILESTONE 3 PAGES */}
+              {activeTab === 'occupancy' && (
+                <OccupancyPage
+                  stats={occupancyStats}
+                  utilization={spaceUtilization}
+                  trends={occupancyTrends}
+                  forecasts={occupancyForecasts}
+                  onRunOccupancyAgent={handleRunOccupancyAgent}
+                  onSimulateTick={handleSimulateOccupancyTick}
+                  isSimulating={isSimulatingOcc}
+                />
+              )}
+
+              {activeTab === 'heatmap' && (
+                <OccupancyHeatmapPage
+                  heatmapData={occupancyHeatmap}
+                  onSimulateTick={handleSimulateOccupancyTick}
+                  isSimulating={isSimulatingOcc}
+                />
+              )}
+
+              {activeTab === 'security' && (
+                <SecurityPage
+                  summary={securitySummary}
+                  events={securityEvents}
+                  accessLogs={accessLogs}
+                  users={authorizedUsers}
+                  onRunSecurityAgent={handleRunSecurityAgent}
+                  onRefreshSecurityData={loadM3Data}
+                />
+              )}
+
+              {activeTab === 'm3-alerts' && (
+                <OccupancySecurityAlertsPage
+                  occupancyAlerts={occupancyAlerts}
+                  securityEvents={securityEvents}
+                  onRefreshData={loadM3Data}
+                />
+              )}
+
               {/* SYSTEM PAGES */}
               {activeTab === 'data' && (
                 <DataManagementPage
@@ -468,6 +632,15 @@ export default function App() {
         preselectedAssetId={preselectedAssetId}
         assets={maintenanceAssets}
         onScheduleCreated={loadMaintenanceData}
+      />
+
+      {/* Interactive LangGraph Occupancy & Security Agent Modal (M3) */}
+      <M3AgentModal
+        isOpen={isM3AgentModalOpen}
+        onClose={() => setIsM3AgentModalOpen(false)}
+        agentType={m3AgentType}
+        agentResult={m3AgentResult}
+        isRunning={isM3AgentRunning}
       />
     </div>
   );

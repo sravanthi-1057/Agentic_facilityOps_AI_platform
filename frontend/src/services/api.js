@@ -236,5 +236,150 @@ export const api = {
       params: { limit }
     });
     return res.data;
+  },
+
+  // ============================================================================
+  // MILESTONE 3: OCCUPANCY & SECURITY INTELLIGENCE APIs
+  // ============================================================================
+
+  getOccupancyStats: async (facilityId = 'all') => {
+    const res = await axios.get(`${API_BASE}/occupancy/stats`, {
+      params: { facility_id: facilityId }
+    });
+    return res.data;
+  },
+
+  getOccupancyRooms: async (facilityId = 'all', floor = 'all', zone = 'all') => {
+    const res = await axios.get(`${API_BASE}/occupancy/rooms`, {
+      params: { facility_id: facilityId, floor, zone }
+    });
+    return res.data;
+  },
+
+  getOccupancyTrends: async (facilityId = 'all', hours = 72) => {
+    const res = await axios.get(`${API_BASE}/occupancy/trends`, {
+      params: { facility_id: facilityId, hours }
+    });
+    return res.data;
+  },
+
+  getSpaceUtilization: async (facilityId = 'all') => {
+    const res = await axios.get(`${API_BASE}/occupancy/utilization`, {
+      params: { facility_id: facilityId }
+    });
+    return res.data;
+  },
+
+  getOccupancyHeatmap: async (facilityId = 'all') => {
+    const res = await axios.get(`${API_BASE}/occupancy/heatmap`, {
+      params: { facility_id: facilityId }
+    });
+    return res.data;
+  },
+
+  getOccupancyForecasts: async (facilityId = 'all', horizonHours = 24) => {
+    const res = await axios.get(`${API_BASE}/occupancy/forecasts`, {
+      params: { facility_id: facilityId, horizon_hours: horizonHours }
+    });
+    return res.data;
+  },
+
+  getOccupancyAlerts: async (facilityId = 'all', severity = 'all', status = 'all') => {
+    const res = await axios.get(`${API_BASE}/occupancy/alerts`, {
+      params: { facility_id: facilityId, severity, status }
+    });
+    return res.data;
+  },
+
+  acknowledgeOccupancyAlert: async (alertId) => {
+    const res = await axios.post(`${API_BASE}/occupancy/alerts/${alertId}/acknowledge`);
+    return res.data;
+  },
+
+  resolveOccupancyAlert: async (alertId) => {
+    const res = await axios.post(`${API_BASE}/occupancy/alerts/${alertId}/resolve`);
+    return res.data;
+  },
+
+  simulateOccupancyTick: async () => {
+    const res = await axios.post(`${API_BASE}/occupancy/simulate`);
+    return res.data;
+  },
+
+  triggerOccupancyAgent: async (facilityId = 'all', forecastHours = 24) => {
+    const res = await axios.post(`${API_BASE}/occupancy/analyze`, {
+      facility_id: facilityId,
+      forecast_hours: forecastHours
+    });
+    return res.data;
+  },
+
+  getSecuritySummary: async (facilityId = 'all') => {
+    const res = await axios.get(`${API_BASE}/security/summary`, {
+      params: { facility_id: facilityId }
+    });
+    return res.data;
+  },
+
+  getSecurityEvents: async (facilityId = 'all', severity = 'all', status = 'all', limit = 100) => {
+    const res = await axios.get(`${API_BASE}/security/events`, {
+      params: { facility_id: facilityId, severity, status, limit }
+    });
+    return res.data;
+  },
+
+  updateSecurityEvent: async (eventId, status, investigationNotes = null) => {
+    const res = await axios.patch(`${API_BASE}/security/events/${eventId}`, {
+      status,
+      investigation_notes: investigationNotes
+    });
+    return res.data;
+  },
+
+  acknowledgeSecurityAlert: async (eventId) => {
+    const res = await axios.post(`${API_BASE}/security/alerts/${eventId}/acknowledge`);
+    return res.data;
+  },
+
+  resolveSecurityAlert: async (eventId) => {
+    const res = await axios.post(`${API_BASE}/security/alerts/${eventId}/resolve`);
+    return res.data;
+  },
+
+  ingestAccessEvent: async (payload) => {
+    const res = await axios.post(`${API_BASE}/security/access-events`, payload);
+    return res.data;
+  },
+
+  validateAccess: async (payload) => {
+    const res = await axios.post(`${API_BASE}/security/validate-access`, payload);
+    return res.data;
+  },
+
+  getAccessLogs: async (facilityId = 'all', accessStatus = 'all', limit = 100) => {
+    const res = await axios.get(`${API_BASE}/security/access-logs`, {
+      params: { facility_id: facilityId, access_status: accessStatus, limit }
+    });
+    return res.data;
+  },
+
+  getUnauthorizedAttempts: async (facilityId = 'all', limit = 100) => {
+    const res = await axios.get(`${API_BASE}/security/unauthorized`, {
+      params: { facility_id: facilityId, limit }
+    });
+    return res.data;
+  },
+
+  getAuthorizedUsers: async () => {
+    const res = await axios.get(`${API_BASE}/security/users`);
+    return res.data;
+  },
+
+  triggerSecurityAgent: async (facilityId = 'all', lookbackHours = 24) => {
+    const res = await axios.post(`${API_BASE}/security/analyze`, {
+      facility_id: facilityId,
+      lookback_hours: lookbackHours
+    });
+    return res.data;
   }
 };
