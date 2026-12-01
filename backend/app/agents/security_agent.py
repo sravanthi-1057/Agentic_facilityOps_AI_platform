@@ -108,6 +108,8 @@ def process_access_event(
     db.flush()
 
     security_event_obj = None
+    secondary_events = []
+    detected_signals = []
 
     # Step 6: Check if security event is required
     is_off_hours = (ts.hour >= 22 or ts.hour < 5) and is_restricted
@@ -121,16 +123,35 @@ def process_access_event(
             AccessLog.timestamp >= window_start
         ).count()
 
+        if is_restricted:
+            detected_signals.append("RESTRICTED_AREA_VIOLATION")
         if recent_failures >= 3:
+            detected_signals.append("REPEATED_FAILED_ATTEMPTS")
+        if is_off_hours:
+            detected_signals.append("SUSPICIOUS_OFF_HOURS")
+        if not detected_signals:
+            detected_signals.append("UNAUTHORIZED_ACCESS")
+
+        # Event-priority strategy:
+        # 1. Unrecognized/rogue badge with >=3 repeated failures -> REPEATED_FAILED_ATTEMPTS (brute-force)
+        # 2. Restricted zone violation -> RESTRICTED_AREA_VIOLATION takes precedence for known users
+        # 3. Repeated failed attempts on non-restricted zones -> REPEATED_FAILED_ATTEMPTS
+        # 4. Standard unauthorized access -> UNAUTHORIZED_ACCESS
+        if user_dict is None and recent_failures >= 3:
             event_type = "REPEATED_FAILED_ATTEMPTS"
             severity = "Critical"
             desc = f"{recent_failures} consecutive failed access attempts detected for {user_id} at {location} ({facility_id})."
             action = f"Dispatch Security Officer immediately to {location} and temporarily lock badge reader."
         elif is_restricted:
             event_type = "RESTRICTED_AREA_VIOLATION"
-            severity = "Critical" if (user_dict is None or (user_dict and user_dict["status"] != "ACTIVE")) else "High"
+            severity = "Critical" if (user_dict is None or (user_dict and user_dict["status"] != "ACTIVE") or recent_failures >= 3) else "High"
             desc = f"Unauthorized access attempt to restricted zone '{zone}' at {location} by {user_id}. Reason: {reason}"
             action = "Review physical access logs, verify personnel clearance, and inspect restricted door integrity."
+        elif recent_failures >= 3:
+            event_type = "REPEATED_FAILED_ATTEMPTS"
+            severity = "Critical"
+            desc = f"{recent_failures} consecutive failed access attempts detected for {user_id} at {location} ({facility_id})."
+            action = f"Dispatch Security Officer immediately to {location} and temporarily lock badge reader."
         else:
             event_type = "UNAUTHORIZED_ACCESS"
             severity = "High" if user_dict is None else "Medium"
@@ -153,7 +174,56 @@ def process_access_event(
         db.add(security_event_obj)
         db.flush()
 
+        # Preserve co-occurring high-priority threat signals without discarding them
+        if event_type == "RESTRICTED_AREA_VIOLATION" and recent_failures >= 3:
+            existing_rep = db.query(SecurityEvent).filter(
+                SecurityEvent.user_id == user_id,
+                SecurityEvent.event_type == "REPEATED_FAILED_ATTEMPTS",
+                SecurityEvent.status != "RESOLVED"
+            ).first()
+            if not existing_rep:
+                sec_evt = SecurityEvent(
+                    facility_id=facility_id,
+                    access_id=access_log.access_id,
+                    user_id=user_id,
+                    location=location,
+                    event_type="REPEATED_FAILED_ATTEMPTS",
+                    severity="Critical",
+                    description=f"{recent_failures} repeated failed access attempts detected for {user_id} at {location}.",
+                    recommended_action=f"Temporarily suspend badge for {user_id} and dispatch Security Officer to {location}.",
+                    status="NEW",
+                    is_simulated=1 if is_simulated else 0,
+                    timestamp=ts
+                )
+                db.add(sec_evt)
+                db.flush()
+                secondary_events.append(sec_evt.to_dict())
+        elif event_type == "REPEATED_FAILED_ATTEMPTS" and is_restricted:
+            existing_rest = db.query(SecurityEvent).filter(
+                SecurityEvent.user_id == user_id,
+                SecurityEvent.event_type == "RESTRICTED_AREA_VIOLATION",
+                SecurityEvent.status != "RESOLVED"
+            ).first()
+            if not existing_rest:
+                sec_evt = SecurityEvent(
+                    facility_id=facility_id,
+                    access_id=access_log.access_id,
+                    user_id=user_id,
+                    location=location,
+                    event_type="RESTRICTED_AREA_VIOLATION",
+                    severity="Critical",
+                    description=f"Restricted zone '{zone}' targeted during repeated failed attempts by {user_id} at {location}.",
+                    recommended_action="Inspect restricted door hardware and review security camera feed.",
+                    status="NEW",
+                    is_simulated=1 if is_simulated else 0,
+                    timestamp=ts
+                )
+                db.add(sec_evt)
+                db.flush()
+                secondary_events.append(sec_evt.to_dict())
+
     elif is_off_hours:
+        detected_signals.append("SUSPICIOUS_OFF_HOURS")
         # Allowed user entering restricted zone during off-hours (22:00-05:00) -> Low/Medium audit alert
         security_event_obj = SecurityEvent(
             facility_id=facility_id,
@@ -178,7 +248,9 @@ def process_access_event(
         "access_status": access_status,
         "reason": reason,
         "security_event_generated": security_event_obj is not None,
-        "security_event": security_event_obj.to_dict() if security_event_obj else None
+        "security_event": security_event_obj.to_dict() if security_event_obj else None,
+        "detected_signals": detected_signals,
+        "secondary_events": secondary_events,
     }
 
 

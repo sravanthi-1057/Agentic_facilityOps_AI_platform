@@ -13,6 +13,28 @@ mongo_db = None
 active_mongo_type = "UNKNOWN"
 mongo_status_detail = ""
 
+
+class LocalCursor:
+    """Lightweight pymongo-compatible cursor wrapper for LocalDocCollection."""
+    def __init__(self, items: List[Dict[str, Any]]):
+        self._items = list(items)
+
+    def sort(self, key: str, direction: int = -1):
+        reverse = direction < 0
+        self._items.sort(key=lambda x: str(x.get(key, "")), reverse=reverse)
+        return self
+
+    def limit(self, n: int):
+        self._items = self._items[:n]
+        return self
+
+    def __iter__(self):
+        return iter(self._items)
+
+    def __len__(self):
+        return len(self._items)
+
+
 class LocalDocCollection:
     """Lightweight thread-safe local JSON document collection fallback."""
     def __init__(self, collection_name: str, file_path: Path):
@@ -50,21 +72,27 @@ class LocalDocCollection:
         for doc in docs:
             self.insert_one(doc)
 
-    def find(self, filter_query: Optional[Dict[str, Any]] = None, limit: int = 100) -> List[Dict[str, Any]]:
+    def find(
+        self,
+        filter_query: Optional[Dict[str, Any]] = None,
+        projection: Optional[Dict[str, Any]] = None,
+        limit: int = 100,
+    ) -> LocalCursor:
         data = self._read_all()
         items = data.get(self.name, [])
-        # Simple match if filter provided
         results = []
         for item in reversed(items):
             if filter_query:
                 match = all(item.get(k) == v for k, v in filter_query.items())
-                if match:
-                    results.append(item)
-            else:
-                results.append(item)
+                if not match:
+                    continue
+            row = dict(item)
+            if projection and projection.get("_id") == 0:
+                row.pop("_id", None)
+            results.append(row)
             if len(results) >= limit:
                 break
-        return results
+        return LocalCursor(results)
 
     def count_documents(self, filter_query: Optional[Dict[str, Any]] = None) -> int:
         data = self._read_all()
@@ -77,14 +105,30 @@ class LocalDocCollection:
 class LocalDocStore:
     def __init__(self, file_path: Path):
         self.file_path = file_path
-        self.iot_sensor_events = LocalDocCollection("iot_sensor_events", self.file_path)
-        self.energy_agent_logs = LocalDocCollection("energy_agent_logs", self.file_path)
-        self.anomaly_analysis = LocalDocCollection("anomaly_analysis", self.file_path)
-        self.asset_sensor_events = LocalDocCollection("asset_sensor_events", self.file_path)
-        self.maintenance_agent_logs = LocalDocCollection("maintenance_agent_logs", self.file_path)
+        self._collections: Dict[str, LocalDocCollection] = {}
+        for name in (
+            "iot_sensor_events",
+            "energy_agent_logs",
+            "anomaly_analysis",
+            "asset_sensor_events",
+            "maintenance_agent_logs",
+            "occupancy_agent_logs",
+            "security_agent_logs",
+        ):
+            coll = LocalDocCollection(name, self.file_path)
+            self._collections[name] = coll
+            setattr(self, name, coll)
+
+    def __getitem__(self, name: str) -> LocalDocCollection:
+        if name not in self._collections:
+            self._collections[name] = LocalDocCollection(name, self.file_path)
+        return self._collections[name]
+
 
 def init_mongo_database():
     global mongo_client, mongo_db, active_mongo_type, mongo_status_detail
+
+    is_production = str(settings.ENV or "development").strip().lower() == "production"
 
     try:
         test_client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=2000)
@@ -94,24 +138,37 @@ def init_mongo_database():
         mongo_db = mongo_client[settings.MONGODB_DATABASE]
         active_mongo_type = "MongoDB"
         mongo_status_detail = f"Connected to MongoDB at {settings.MONGODB_URI} (DB: {settings.MONGODB_DATABASE})"
-        logger.info(mongo_status_detail)
+        logger.info(f"[DOCDB ACTIVE: MongoDB] {mongo_status_detail}")
     except Exception as e:
+        if is_production:
+            err_msg = (
+                f"MongoDB connection failed in PRODUCTION mode ({e}). "
+                "Silent fallback to Local DocStore is disabled when ENV=production. "
+                "Verify MONGODB_URI and ensure MongoDB service is running."
+            )
+            logger.error(err_msg)
+            raise RuntimeError(err_msg) from e
+
         logger.warning(f"MongoDB connection failed ({e}). Falling back to local DocStore JSON repository.")
         active_mongo_type = "Local DocStore (Fallback)"
         mongo_status_detail = f"Using Local DocStore at {settings.LOCAL_DOCSTORE_PATH} (MongoDB server offline)"
         mongo_db = LocalDocStore(settings.LOCAL_DOCSTORE_PATH)
-        logger.info(mongo_status_detail)
+        logger.info(f"[DOCDB ACTIVE: Local DocStore Fallback] {mongo_status_detail}")
 
     return mongo_db
+
 
 def get_mongo_db():
     if mongo_db is None:
         init_mongo_database()
     return mongo_db
 
+
 def get_mongo_status():
     return {
         "engine": active_mongo_type,
         "detail": mongo_status_detail,
-        "is_production_mongo": active_mongo_type == "MongoDB"
+        "database": settings.MONGODB_DATABASE if active_mongo_type == "MongoDB" else str(settings.LOCAL_DOCSTORE_PATH),
+        "is_production_mongo": active_mongo_type == "MongoDB",
+        "fallback_active": active_mongo_type != "MongoDB",
     }
