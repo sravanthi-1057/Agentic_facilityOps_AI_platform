@@ -18,7 +18,9 @@ import {
   Users,
   LayoutGrid,
   ShieldCheck,
-  ShieldAlert
+  ShieldAlert,
+  DollarSign,
+  FileText
 } from 'lucide-react';
 
 const ENERGY_NAV = [
@@ -41,6 +43,11 @@ const OCCUPANCY_SECURITY_NAV = [
   { id: 'heatmap', label: 'Occupancy Heatmap', icon: LayoutGrid },
   { id: 'security', label: 'Security & Access', icon: ShieldCheck },
   { id: 'm3-alerts', label: 'Occ & Security Alerts', icon: ShieldAlert, badgeKey: 'm3Alerts' },
+];
+
+const EXECUTIVE_NAV = [
+  { id: 'executive', label: 'Executive Dashboard', icon: DollarSign },
+  { id: 'reports', label: 'Intelligence Reports', icon: FileText },
 ];
 
 const SYSTEM_NAV = [
@@ -116,12 +123,13 @@ export default function Sidebar({
         </div>
         <div className="min-w-0">
           <h1 className="text-sm font-bold text-white tracking-tight leading-tight truncate">FacilityOps AI</h1>
-          <p className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">Milestones 1–3</p>
+          <p className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">Milestones 1–4</p>
         </div>
       </div>
 
       {/* Navigation Links */}
       <div className="flex-1 py-4 px-3 overflow-y-auto">
+        {renderNavGroup("Executive & Cost (M4)", EXECUTIVE_NAV)}
         {renderNavGroup("Energy Intelligence (M1)", ENERGY_NAV)}
         {renderNavGroup("Predictive Maintenance (M2)", MAINTENANCE_NAV)}
         {renderNavGroup("Occupancy & Security (M3)", OCCUPANCY_SECURITY_NAV)}

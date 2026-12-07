@@ -1,5 +1,5 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Index
+from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Index, Text
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
@@ -21,6 +21,9 @@ class Facility(Base):
     occupancy_alerts = relationship("OccupancyAlert", back_populates="facility", cascade="all, delete-orphan")
     access_logs = relationship("AccessLog", back_populates="facility", cascade="all, delete-orphan")
     security_events = relationship("SecurityEvent", back_populates="facility", cascade="all, delete-orphan")
+    cost_records = relationship("CostRecord", back_populates="facility", cascade="all, delete-orphan")
+    cost_recommendations = relationship("CostOptimizationRecommendation", back_populates="facility", cascade="all, delete-orphan")
+    health_scores = relationship("FacilityHealthScore", back_populates="facility", cascade="all, delete-orphan")
 
     def to_dict(self):
         return {
@@ -614,3 +617,259 @@ class SecurityEvent(Base):
             "created_at": self.timestamp.isoformat() if self.timestamp else None,
             "resolved_at": self.resolved_at.isoformat() if self.resolved_at else None,
         }
+
+
+# ============================================================================
+# MILESTONE 4: COST OPTIMIZATION, ORCHESTRATION & ENTERPRISE REPORTING MODELS
+# ============================================================================
+
+class CostRecord(Base):
+    __tablename__ = "cost_records"
+
+    cost_id = Column(Integer, primary_key=True, autoincrement=True, index=True)
+    facility_id = Column(String(50), ForeignKey("facilities.facility_id", ondelete="CASCADE"), nullable=False, index=True)
+    period_month = Column(String(20), nullable=False, index=True)  # YYYY-MM
+    category = Column(String(50), nullable=False, index=True)  # Energy, Water, Maintenance, Operations
+    estimated_cost = Column(Float, nullable=False)
+    baseline_cost = Column(Float, nullable=False)
+    currency = Column(String(10), default="USD", nullable=False)
+    is_simulated = Column(Integer, default=1, nullable=False)
+    notes = Column(String(255), nullable=True)
+    recorded_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False, index=True)
+
+    facility = relationship("Facility", back_populates="cost_records")
+
+    __table_args__ = (
+        Index("idx_cost_fac_period", "facility_id", "period_month"),
+    )
+
+    def to_dict(self):
+        return {
+            "cost_id": self.cost_id,
+            "facility_id": self.facility_id,
+            "period_month": self.period_month,
+            "category": self.category,
+            "estimated_cost": round(self.estimated_cost, 2),
+            "baseline_cost": round(self.baseline_cost, 2),
+            "currency": self.currency,
+            "is_simulated": bool(self.is_simulated),
+            "notes": self.notes,
+            "recorded_at": self.recorded_at.isoformat() if self.recorded_at else None,
+        }
+
+
+class CostOptimizationRecommendation(Base):
+    __tablename__ = "cost_optimization_recommendations"
+
+    recommendation_id = Column(Integer, primary_key=True, autoincrement=True, index=True)
+    facility_id = Column(String(50), ForeignKey("facilities.facility_id", ondelete="CASCADE"), nullable=False, index=True)
+    category = Column(String(50), nullable=False, index=True)  # Energy, Maintenance, Occupancy, Operations
+    title = Column(String(150), nullable=False)
+    description = Column(String(500), nullable=False)
+    supporting_evidence = Column(String(500), nullable=False)
+    estimated_monthly_savings = Column(Float, default=0.0, nullable=False)
+    estimated_annual_savings = Column(Float, default=0.0, nullable=False)
+    actual_monthly_savings = Column(Float, nullable=True)  # Only populated when measured
+    implementation_cost = Column(Float, nullable=True)
+    roi_pct = Column(Float, nullable=True)
+    payback_months = Column(Float, nullable=True)
+    priority = Column(String(20), default="Medium", nullable=False, index=True)  # Low, Medium, High, Critical
+    confidence_level = Column(String(20), default="Medium", nullable=False)  # Low, Medium, High
+    confidence_score = Column(Float, default=0.75, nullable=False)
+    required_actions = Column(String(500), nullable=False)
+    status = Column(String(20), default="NEW", nullable=False, index=True)  # NEW, APPROVED, IN_PROGRESS, COMPLETED, REJECTED
+    responsible_person = Column(String(100), nullable=True)
+    dedup_key = Column(String(120), nullable=False, index=True)
+    is_simulated = Column(Integer, default=1, nullable=False)
+    approved_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow, nullable=False)
+
+    facility = relationship("Facility", back_populates="cost_recommendations")
+    actions = relationship("RecommendationAction", back_populates="recommendation", cascade="all, delete-orphan", order_by="desc(RecommendationAction.created_at)")
+
+    def to_dict(self):
+        return {
+            "recommendation_id": self.recommendation_id,
+            "id": self.recommendation_id,
+            "facility_id": self.facility_id,
+            "category": self.category,
+            "title": self.title,
+            "description": self.description,
+            "supporting_evidence": self.supporting_evidence,
+            "estimated_monthly_savings": round(self.estimated_monthly_savings, 2),
+            "estimated_annual_savings": round(self.estimated_annual_savings, 2),
+            "actual_monthly_savings": round(self.actual_monthly_savings, 2) if self.actual_monthly_savings is not None else None,
+            "implementation_cost": round(self.implementation_cost, 2) if self.implementation_cost is not None else None,
+            "roi_pct": round(self.roi_pct, 2) if self.roi_pct is not None else None,
+            "payback_months": round(self.payback_months, 1) if self.payback_months is not None else None,
+            "priority": self.priority,
+            "confidence_level": self.confidence_level,
+            "confidence_score": round(self.confidence_score, 2),
+            "required_actions": self.required_actions,
+            "status": (self.status or "NEW").upper(),
+            "responsible_person": self.responsible_person,
+            "dedup_key": self.dedup_key,
+            "is_simulated": bool(self.is_simulated),
+            "approved_at": self.approved_at.isoformat() if self.approved_at else None,
+            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class RecommendationAction(Base):
+    __tablename__ = "recommendation_actions"
+
+    action_id = Column(Integer, primary_key=True, autoincrement=True, index=True)
+    recommendation_id = Column(Integer, ForeignKey("cost_optimization_recommendations.recommendation_id", ondelete="CASCADE"), nullable=False, index=True)
+    action_type = Column(String(40), nullable=False)  # CREATED, APPROVED, REJECTED, IN_PROGRESS, COMPLETED, PRIORITY_CHANGED, ACTUAL_SAVINGS_RECORDED
+    previous_status = Column(String(20), nullable=True)
+    new_status = Column(String(20), nullable=True)
+    actor = Column(String(100), default="Facility Manager", nullable=False)
+    notes = Column(String(500), nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False, index=True)
+
+    recommendation = relationship("CostOptimizationRecommendation", back_populates="actions")
+
+    def to_dict(self):
+        return {
+            "action_id": self.action_id,
+            "recommendation_id": self.recommendation_id,
+            "action_type": self.action_type,
+            "previous_status": self.previous_status,
+            "new_status": self.new_status,
+            "actor": self.actor,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class FacilityHealthScore(Base):
+    __tablename__ = "facility_health_scores"
+
+    score_id = Column(Integer, primary_key=True, autoincrement=True, index=True)
+    facility_id = Column(String(50), ForeignKey("facilities.facility_id", ondelete="CASCADE"), nullable=False, index=True)
+    overall_score = Column(Float, nullable=False)
+    energy_score = Column(Float, nullable=False)
+    equipment_score = Column(Float, nullable=False)
+    occupancy_score = Column(Float, nullable=False)
+    security_score = Column(Float, nullable=False)
+    weights_json = Column(String(300), nullable=False)
+    contributing_factors_json = Column(Text, nullable=False)
+    missing_data_flags_json = Column(String(300), nullable=False)
+    recorded_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False, index=True)
+
+    facility = relationship("Facility", back_populates="health_scores")
+
+    def to_dict(self):
+        import json
+        return {
+            "score_id": self.score_id,
+            "facility_id": self.facility_id,
+            "overall_score": round(self.overall_score, 1),
+            "energy_score": round(self.energy_score, 1),
+            "equipment_score": round(self.equipment_score, 1),
+            "occupancy_score": round(self.occupancy_score, 1),
+            "security_score": round(self.security_score, 1),
+            "weights": json.loads(self.weights_json) if self.weights_json else {},
+            "contributing_factors": json.loads(self.contributing_factors_json) if self.contributing_factors_json else [],
+            "missing_data_flags": json.loads(self.missing_data_flags_json) if self.missing_data_flags_json else [],
+            "recorded_at": self.recorded_at.isoformat() if self.recorded_at else None,
+        }
+
+
+class OrchestrationRun(Base):
+    __tablename__ = "orchestration_runs"
+
+    run_id = Column(String(50), primary_key=True, index=True)
+    facility_id = Column(String(50), nullable=False, index=True)
+    trigger_mode = Column(String(30), default="ALL_AGENTS", nullable=False)
+    selected_agents_json = Column(String(300), nullable=False)
+    status = Column(String(30), default="RUNNING", nullable=False, index=True)  # RUNNING, COMPLETED, PARTIAL_SUCCESS, FAILED
+    total_duration_ms = Column(Float, default=0.0, nullable=False)
+    cross_domain_patterns_json = Column(Text, nullable=True)
+    consolidated_summary = Column(String(1000), nullable=True)
+    started_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False, index=True)
+    completed_at = Column(DateTime, nullable=True)
+
+    agent_results = relationship("OrchestrationAgentResult", back_populates="orchestration_run", cascade="all, delete-orphan")
+
+    def to_dict(self):
+        import json
+        return {
+            "run_id": self.run_id,
+            "facility_id": self.facility_id,
+            "trigger_mode": self.trigger_mode,
+            "selected_agents": json.loads(self.selected_agents_json) if self.selected_agents_json else [],
+            "status": self.status,
+            "total_duration_ms": round(self.total_duration_ms, 2),
+            "cross_domain_patterns": json.loads(self.cross_domain_patterns_json) if self.cross_domain_patterns_json else [],
+            "consolidated_summary": self.consolidated_summary,
+            "started_at": self.started_at.isoformat() if self.started_at else None,
+            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "agent_results": [r.to_dict() for r in self.agent_results] if self.agent_results else [],
+        }
+
+
+class OrchestrationAgentResult(Base):
+    __tablename__ = "orchestration_agent_results"
+
+    result_id = Column(Integer, primary_key=True, autoincrement=True, index=True)
+    run_id = Column(String(50), ForeignKey("orchestration_runs.run_id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_name = Column(String(50), nullable=False, index=True)
+    status = Column(String(20), nullable=False)  # SUCCESS, FAILED, SKIPPED
+    duration_ms = Column(Float, default=0.0, nullable=False)
+    summary = Column(String(500), nullable=True)
+    metrics_json = Column(Text, nullable=True)
+    error_message = Column(String(500), nullable=True)
+    executed_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+    orchestration_run = relationship("OrchestrationRun", back_populates="agent_results")
+
+    def to_dict(self):
+        import json
+        return {
+            "result_id": self.result_id,
+            "run_id": self.run_id,
+            "agent_name": self.agent_name,
+            "status": self.status,
+            "duration_ms": round(self.duration_ms, 2),
+            "summary": self.summary,
+            "metrics": json.loads(self.metrics_json) if self.metrics_json else {},
+            "error_message": self.error_message,
+            "executed_at": self.executed_at.isoformat() if self.executed_at else None,
+        }
+
+
+class FacilityReport(Base):
+    __tablename__ = "facility_reports"
+
+    report_id = Column(String(50), primary_key=True, index=True)
+    facility_id = Column(String(50), nullable=False, index=True)
+    report_category = Column(String(60), nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    start_date = Column(String(30), nullable=False)
+    end_date = Column(String(30), nullable=False)
+    summary = Column(String(1000), nullable=False)
+    report_payload_json = Column(Text, nullable=False)
+    is_simulated = Column(Integer, default=1, nullable=False)
+    generated_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False, index=True)
+
+    def to_dict(self, include_payload: bool = True):
+        import json
+        res = {
+            "report_id": self.report_id,
+            "facility_id": self.facility_id,
+            "report_category": self.report_category,
+            "title": self.title,
+            "start_date": self.start_date,
+            "end_date": self.end_date,
+            "summary": self.summary,
+            "is_simulated": bool(self.is_simulated),
+            "generated_at": self.generated_at.isoformat() if self.generated_at else None,
+        }
+        if include_payload:
+            res["payload"] = json.loads(self.report_payload_json) if self.report_payload_json else {}
+        return res

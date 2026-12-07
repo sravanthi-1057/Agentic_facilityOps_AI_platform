@@ -28,6 +28,11 @@ import SecurityPage from './pages/SecurityPage';
 import OccupancySecurityAlertsPage from './pages/OccupancySecurityAlertsPage';
 import M3AgentModal from './components/M3AgentModal';
 
+// Milestone 4 Pages & Modal
+import ExecutiveDashboardPage from './pages/ExecutiveDashboardPage';
+import FacilityReportsPage from './pages/FacilityReportsPage';
+import M4OrchestrationModal from './components/M4OrchestrationModal';
+
 import { api } from './services/api';
 import { AlertCircle } from 'lucide-react';
 
@@ -72,6 +77,12 @@ export default function App() {
   const [m3AgentType, setM3AgentType] = useState('occupancy');
   const [isM3AgentRunning, setIsM3AgentRunning] = useState(false);
   const [m3AgentResult, setM3AgentResult] = useState(null);
+
+  // M4 Cost Optimization & Orchestration Modal State
+  const [isM4ModalOpen, setIsM4ModalOpen] = useState(false);
+  const [m4ModalMode, setM4ModalMode] = useState('orchestration');
+  const [isM4Running, setIsM4Running] = useState(false);
+  const [m4Result, setM4Result] = useState(null);
 
   // UI state
   const [isLoading, setIsLoading] = useState(true);
@@ -335,6 +346,39 @@ export default function App() {
     }
   };
 
+  // Execute LangGraph Cost Optimization Agent (M4)
+  const handleRunCostAgent = async () => {
+    setM4ModalMode('cost');
+    setIsM4ModalOpen(true);
+    setIsM4Running(true);
+    setM4Result(null);
+    try {
+      const res = await api.runCostOptimizationAgent(selectedFacility, selectedRange);
+      setM4Result(res);
+    } catch (err) {
+      console.error('Cost optimization agent error:', err);
+    } finally {
+      setIsM4Running(false);
+    }
+  };
+
+  // Execute Cross-Agent Facility Orchestration (M4)
+  const handleRunOrchestration = async (selectedAgents = null) => {
+    setM4ModalMode('orchestration');
+    setIsM4ModalOpen(true);
+    setIsM4Running(true);
+    setM4Result(null);
+    try {
+      const res = await api.runOrchestration(selectedFacility, selectedAgents);
+      setM4Result(res);
+      await loadDashboardData();
+    } catch (err) {
+      console.error('Orchestration error:', err);
+    } finally {
+      setIsM4Running(false);
+    }
+  };
+
   // Open Asset Detail Modal
   const handleSelectAsset = async (assetId) => {
     try {
@@ -413,6 +457,8 @@ export default function App() {
           onRunMaintenanceAgent={handleRunMaintenanceAgent}
           onRunOccupancyAgent={handleRunOccupancyAgent}
           onRunSecurityAgent={handleRunSecurityAgent}
+          onRunCostAgent={handleRunCostAgent}
+          onRunOrchestration={() => handleRunOrchestration(null)}
           onRefreshTelemetry={handleRefreshTelemetry}
           isRefreshing={isRefreshing}
           isRefreshingTelemetry={isRefreshingTelemetry}
@@ -576,6 +622,22 @@ export default function App() {
                 />
               )}
 
+              {/* MILESTONE 4 PAGES */}
+              {activeTab === 'executive' && (
+                <ExecutiveDashboardPage
+                  selectedFacility={selectedFacility}
+                  selectedRange={selectedRange}
+                  onRunCostAgent={handleRunCostAgent}
+                  onRunOrchestration={handleRunOrchestration}
+                />
+              )}
+
+              {activeTab === 'reports' && (
+                <FacilityReportsPage
+                  selectedFacility={selectedFacility}
+                />
+              )}
+
               {/* SYSTEM PAGES */}
               {activeTab === 'data' && (
                 <DataManagementPage
@@ -641,6 +703,15 @@ export default function App() {
         agentType={m3AgentType}
         agentResult={m3AgentResult}
         isRunning={isM3AgentRunning}
+      />
+
+      {/* Interactive LangGraph Cost Optimization & Cross-Agent Orchestration Modal (M4) */}
+      <M4OrchestrationModal
+        isOpen={isM4ModalOpen}
+        onClose={() => setIsM4ModalOpen(false)}
+        mode={m4ModalMode}
+        result={m4Result}
+        isRunning={isM4Running}
       />
     </div>
   );

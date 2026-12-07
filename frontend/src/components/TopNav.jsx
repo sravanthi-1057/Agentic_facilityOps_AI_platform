@@ -11,7 +11,9 @@ import {
   ChevronDown,
   Cpu,
   Users,
-  ShieldCheck
+  ShieldCheck,
+  DollarSign,
+  Network
 } from 'lucide-react';
 
 export default function TopNav({
@@ -25,6 +27,8 @@ export default function TopNav({
   onRunMaintenanceAgent,
   onRunOccupancyAgent,
   onRunSecurityAgent,
+  onRunCostAgent,
+  onRunOrchestration,
   onRefreshTelemetry,
   isRefreshing = false,
   isRefreshingTelemetry = false,
@@ -116,6 +120,8 @@ export default function TopNav({
                   onRunOccupancyAgent();
                 } else if (['security', 'm3-alerts'].includes(activeTab) && onRunSecurityAgent) {
                   onRunSecurityAgent();
+                } else if (['executive', 'reports'].includes(activeTab) && onRunOrchestration) {
+                  onRunOrchestration();
                 } else {
                   onRunAgent();
                 }
@@ -130,6 +136,8 @@ export default function TopNav({
                   ? 'Run Occupancy Agent'
                   : ['security', 'm3-alerts'].includes(activeTab)
                   ? 'Run Security Agent'
+                  : ['executive', 'reports'].includes(activeTab)
+                  ? 'Orchestrate All Agents'
                   : 'Execute Energy Agent'}
               </span>
             </button>
@@ -209,6 +217,42 @@ export default function TopNav({
                   <div>
                     <div className="font-semibold text-slate-800">Security Monitoring Agent</div>
                     <div className="text-[11px] text-slate-500">M3: Access auditing & threat detection</div>
+                  </div>
+                </button>
+              )}
+
+              {onRunCostAgent && (
+                <button
+                  onClick={() => {
+                    setIsAgentMenuOpen(false);
+                    onRunCostAgent();
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-start gap-2.5 border-t border-slate-100"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <DollarSign className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-slate-800">Cost Optimization Agent</div>
+                    <div className="text-[11px] text-slate-500">M4: ROI, payback & cross-domain savings</div>
+                  </div>
+                </button>
+              )}
+
+              {onRunOrchestration && (
+                <button
+                  onClick={() => {
+                    setIsAgentMenuOpen(false);
+                    onRunOrchestration();
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-start gap-2.5 border-t border-slate-100"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-slate-900 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <Network className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-slate-800">Orchestrate All 5 Agents</div>
+                    <div className="text-[11px] text-slate-500">M4: Full Facility Intelligence Pipeline</div>
                   </div>
                 </button>
               )}

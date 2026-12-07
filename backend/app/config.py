@@ -24,6 +24,7 @@ class Settings:
     # Environment
     ENV: str = os.getenv("ENV", "development")
     IS_SIMULATED: bool = True  # Explicitly identified as simulated IoT data
+    CORS_ORIGINS: str = os.getenv("CORS_ORIGINS", "*")
     
     # MySQL Database Config
     MYSQL_HOST: str = os.getenv("MYSQL_HOST", "localhost")

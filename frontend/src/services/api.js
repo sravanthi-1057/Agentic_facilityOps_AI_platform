@@ -381,5 +381,89 @@ export const api = {
       lookback_hours: lookbackHours
     });
     return res.data;
+  },
+
+  // ============================================================================
+  // MILESTONE 4: COST OPTIMIZATION, ORCHESTRATION, INTELLIGENCE & REPORTS APIs
+  // ============================================================================
+
+  getCostOptimizationSummary: async (facilityId = 'all', days = 30, category = 'all', status = 'all') => {
+    const res = await axios.get(`${API_BASE}/cost-optimization/summary`, {
+      params: { facility_id: facilityId, days, category, status }
+    });
+    return res.data;
+  },
+
+  runCostOptimizationAgent: async (facilityId = 'all', days = 30) => {
+    const res = await axios.post(`${API_BASE}/cost-optimization/run`, {
+      facility_id: facilityId,
+      days
+    });
+    return res.data;
+  },
+
+  getCostRecommendations: async (facilityId = 'all', category = 'all', status = 'all', priority = 'all') => {
+    const res = await axios.get(`${API_BASE}/cost-optimization/recommendations`, {
+      params: { facility_id: facilityId, category, status, priority }
+    });
+    return res.data;
+  },
+
+  getCostRecommendationDetail: async (recId) => {
+    const res = await axios.get(`${API_BASE}/cost-optimization/recommendations/${recId}`);
+    return res.data;
+  },
+
+  updateCostRecommendation: async (recId, payload) => {
+    const res = await axios.patch(`${API_BASE}/cost-optimization/recommendations/${recId}`, payload);
+    return res.data;
+  },
+
+  getIntelligenceSummary: async (facilityId = 'all', days = 30) => {
+    const res = await axios.get(`${API_BASE}/intelligence/summary`, {
+      params: { facility_id: facilityId, days }
+    });
+    return res.data;
+  },
+
+  getFacilityHealthScores: async () => {
+    const res = await axios.get(`${API_BASE}/intelligence/health-scores`);
+    return res.data;
+  },
+
+  runOrchestration: async (facilityId = 'all', selectedAgents = null) => {
+    const res = await axios.post(`${API_BASE}/orchestration/run`, {
+      facility_id: facilityId,
+      selected_agents: selectedAgents
+    });
+    return res.data;
+  },
+
+  getOrchestrationHistory: async (facilityId = 'all', limit = 20) => {
+    const res = await axios.get(`${API_BASE}/orchestration/history`, {
+      params: { facility_id: facilityId, limit }
+    });
+    return res.data;
+  },
+
+  generateReport: async (payload) => {
+    const res = await axios.post(`${API_BASE}/reports/generate`, payload);
+    return res.data;
+  },
+
+  getReports: async (facilityId = 'all', reportCategory = 'all') => {
+    const res = await axios.get(`${API_BASE}/reports`, {
+      params: { facility_id: facilityId, report_category: reportCategory }
+    });
+    return res.data;
+  },
+
+  getReportDetail: async (reportId) => {
+    const res = await axios.get(`${API_BASE}/reports/${reportId}`);
+    return res.data;
+  },
+
+  getReportDownloadUrl: (reportId, format = 'csv') => {
+    return `${API_BASE}/reports/${reportId}/download?format=${format}`;
   }
 };
