@@ -5,11 +5,15 @@ from dotenv import load_dotenv
 # Base paths
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_DIR = BASE_DIR.parent
-DATA_DIR = PROJECT_DIR / "data"
 
 # Ensure data directory exists
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+# Use a writable temporary directory on Vercel
+if os.getenv("VERCEL"):
+    DATA_DIR = Path("/tmp/data")
+else:
+    DATA_DIR = PROJECT_DIR / "data"
 
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 # Load .env file
 load_dotenv(PROJECT_DIR / ".env")
 
