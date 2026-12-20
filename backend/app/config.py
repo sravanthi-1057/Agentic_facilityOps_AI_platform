@@ -11,8 +11,7 @@ PROJECT_DIR = BASE_DIR.parent
 if os.getenv("VERCEL"):
     DATA_DIR = Path("/tmp/data")
 else:
-    DATA_DIR = PROJECT_DIR / "data"
-
+    DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 # Load .env file
 load_dotenv(PROJECT_DIR / ".env")
