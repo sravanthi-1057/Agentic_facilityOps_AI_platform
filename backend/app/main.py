@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI):
             count = db.query(EnergyUsage).count()
             if count == 0:
                 logger.info("Database empty. Auto-seeding 35 days of simulated Smart Building IoT telemetry...")
-                seed_res = seed_simulated_data(days=35, db=db)
+                seed_res = seed_simulated_data(days=7, db=db)
                 logger.info(f"Auto-seed completed: {seed_res['total_records_inserted']} records inserted.")
             else:
                 logger.info(f"Database already contains {count} telemetry records.")
