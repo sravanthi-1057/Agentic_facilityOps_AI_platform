@@ -1,7 +1,6 @@
 import axios from 'axios';
 
-const API_BASE = '/api';
-
+const API_BASE = 'https://agentic-facilityops-ai-platform-spjn.onrender.com/api';
 export const api = {
   // System Health & Info
   getHealth: async () => {
