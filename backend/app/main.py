@@ -65,11 +65,10 @@ app = FastAPI(
 )
 
 
+
 # CORS Middleware
 _origins = [
-    origin.strip()
-    for origin in (settings.CORS_ORIGINS or "*").split(",")
-    if origin.strip()
+    "https://agentic-facilityops-ai-platform-1-ud90.onrender.com",
 ]
 
 app.add_middleware(
@@ -79,6 +78,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 
 # Register API Routers
