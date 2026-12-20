@@ -42,13 +42,21 @@ def data_validation_node(state: EnergyAgentState) -> Dict[str, Any]:
     df = analytics.get_dataframe(facility_id=facility_id, days=days)
 
     if df.empty:
-        # Fallback to load default CSV if DB has not been seeded
-        data_path = settings.DATA_DIR / "energy_data.csv"
-        if data_path.exists():
-            df = pd.read_csv(data_path)
-            df["timestamp"] = pd.to_datetime(df["timestamp"])
-            if facility_id and facility_id.lower() != "all":
-                df = df[df["facility_id"] == facility_id]
+    data_path = settings.DATA_DIR / "energy_data.csv"
+
+    print(f"DEBUG: CSV path: {data_path}")
+    print(f"DEBUG: CSV exists: {data_path.exists()}")
+
+    if data_path.exists():
+        df = pd.read_csv(data_path)
+        print(f"DEBUG: CSV columns: {list(df.columns)}")
+        print(f"DEBUG: CSV rows: {len(df)}")
+
+        df.columns = df.columns.str.strip().str.lower()
+        df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce")
+
+        if facility_id and facility_id.lower() != "all":
+            df = df[df["facility_id"] == facility_id]
 
     validated_df, report = DataValidator.validate_dataframe(df)
 
